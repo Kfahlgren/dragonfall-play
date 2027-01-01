@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="robots" content="noindex">
+  <!-- Unity's engine reports the device to Unity at every start, even with its settings off, and asks nobody. Only the statistics the player agrees to may leave this page. -->
+  <meta http-equiv="Content-Security-Policy" content="connect-src 'self' blob: data: https://collect.analytics.unity3d.com https://config.services.api.unity.com">
+  <title>Dragonfall</title>
+  <!-- Added to the Home Screen, the page opens like an app: no address bar, no buttons, the whole screen. -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Dragonfall">
+  <meta name="theme-color" content="#17142b">
+  <link rel="manifest" href="app.webmanifest">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="icon" href="icon-180.png">
+  <style>
+    :root { --inset-top: env(safe-area-inset-top, 0px); --inset-bottom: env(safe-area-inset-bottom, 0px); }
+    html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #17142b; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+    canvas { position: fixed; left: 0; top: 0; display: block; width: 100vw; height: 100vh; height: 100dvh; outline: none; touch-action: none; }
+    /* From the Home Screen, iOS opens the page one status bar too short and only makes it taller when the page itself asks for the full height. */
+    @media (display-mode: standalone), (display-mode: fullscreen) { html, body, canvas { height: 100vh; } }
+    /* On a computer the game keeps the shape of a phone, in the middle of the window. */
+    @media (pointer: fine) { canvas { width: min(100vw, calc(100dvh * 9 / 19.5)); left: 50%; transform: translateX(-50%); } }
+    #hint { position: fixed; left: 24px; right: 24px; top: calc(50% + 28px); text-align: center; color: #f4ead8; font: 600 17px/1.5 system-ui, sans-serif; }
+    #cover { position: fixed; inset: 0; background: #17142b url(launch.jpg) center / cover no-repeat; }
+    @media (pointer: fine) { #cover { width: min(100vw, calc(100dvh * 9 / 19.5)); left: 50%; right: auto; transform: translateX(-50%); } }
+    #loading { position: absolute; left: 10%; right: 10%; bottom: 7.5%; height: 24px; box-sizing: border-box; border: 3px solid #4c5d7f; border-radius: 9px; background: #0e1320; overflow: hidden; }
+    #loading div { width: 0; height: 100%; background: linear-gradient(#ffb340, #ee7f14); transition: width .2s; }
+    #error { position: fixed; inset: 0; display: none; place-items: center; padding: 24px; text-align: center; color: #f4ead8; font: 18px system-ui, sans-serif; }
+  </style>
+</head>
+<body>
+  <canvas id="game" tabindex="0"></canvas>
+  <div id="cover"><div id="loading" role="progressbar" aria-label="Loading"><div></div></div></div>
+  <div id="hint" hidden>For full screen, open this page in Safari, tap Share, then Add to Home Screen. Start the game from the new icon.</div>
+  <div id="error" role="alert"></div>
+  <script src="Build/Web.loader.js"></script>
+  <script>
+    const canvas = document.getElementById("game");
+    const cover = document.getElementById("cover");
+    const loading = document.getElementById("loading");
+    const hint = document.getElementById("hint");
+
+    // Full screen. Android and iPad allow it after a tap. An iPhone may only allow it from an icon on the Home Screen, so it gets the hint.
+    const touch = matchMedia("(pointer: coarse)").matches;
+    const alone = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
+    const enter = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
+    const allowed = enter && (document.fullscreenEnabled || document.webkitFullscreenEnabled);
+    if (touch && !alone && allowed) {
+      addEventListener("pointerup", () => {
+        if (document.fullscreenElement || document.webkitFullscreenElement) return;
+        Promise.resolve(enter.call(document.documentElement, { navigationUI: "hide" })).catch(() => {});
+      }, true);
+    }
+    hint.hidden = !touch || alone || allowed || self !== top;
+
+    // The save lives in this browser. Without this, a browser that runs out of room may throw it away.
+    navigator.storage?.persist?.().catch(() => {});
+
+    createUnityInstance(canvas, {
+      dataUrl: "Build/Web.data.unityweb",
+      frameworkUrl: "Build/Web.framework.js.unityweb",
+      codeUrl: "Build/Web.wasm.unityweb",
+      streamingAssetsUrl: "StreamingAssets",
+      companyName: "Dragonfall",
+      productName: "Dragonfall",
+      productVersion: "0.3.3",
+      devicePixelRatio: Math.min(window.devicePixelRatio, 2),
+    }, progress => { loading.firstElementChild.style.width = `${progress * 100}%`; })
+      .then(() => { cover.remove(); hint.remove(); canvas.focus(); })
+      .catch(message => {
+        cover.remove();
+        hint.remove();
+        const error = document.getElementById("error");
+        error.textContent = `The game could not start: ${message}`;
+        error.style.display = "grid";
+      });
+  </script>
+</body>
+</html>
